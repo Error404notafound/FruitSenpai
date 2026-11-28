@@ -33200,12 +33200,19 @@ if (btnWatchPrevEpisode) {
                     const errorCode = data.error?.code || data.erro || "";
 
                     if (errorCode.includes("error.api.youtube.login") || errorCode.includes("login")) {
-                        const abrirAlternativa = confirm("Este anime/vídeo possui restrição de idade (+18) do YouTube.\n\nDeseja abrir a página direta para baixar em MP4 ou MP3?");
+                        const abrirAlternativa = confirm("Este anime/vídeo possui restrição de idade (+18) do YouTube.\n\nDeseja abrir a página do SaveFrom para baixar em MP4 ou MP3?");
                         if (abrirAlternativa) {
                             const ytMatch = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([a-zA-Z0-9_-]{11})/i);
                             const videoId = (ytMatch && ytMatch[1]) ? ytMatch[1] : "";
-                            const fallbackUrl = videoId ? `https://10downloader.com/download?v=https://www.youtube.com/watch?v=${videoId}` : `https://10downloader.com/`;
+                            const youtubeTargetUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : cleanUrl;
+
+                            if (navigator.clipboard) {
+                                navigator.clipboard.writeText(youtubeTargetUrl).catch(() => {});
+                            }
+
+                            const fallbackUrl = `https://pt1.savefrom.net/8bb/#url=${encodeURIComponent(youtubeTargetUrl)}`;
                             window.open(fallbackUrl, "_blank");
+                            showToast("Link copiado! Caso necessário, cole no campo de download.");
                         }
                     } else if (errorCode.includes("error.api.link.invalid")) {
                         const abrirFonte = confirm("O link deste vídeo não pertence ao YouTube. Deseja abrir a página original do vídeo para fazer o download?");
