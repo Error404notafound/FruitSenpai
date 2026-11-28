@@ -33209,17 +33209,18 @@ if (btnWatchPrevEpisode) {
                         }
 
                         if (isAudioMode) {
-                            const abrirConversorMp3 = confirm("O link do vídeo foi copiado!\n\nDeseja abrir o conversor para baixar o arquivo em MP3 e depois enviar pelo botão Telegram MP3 do site?");
+                            const abrirConversorMp3 = confirm("Deseja abrir o conversor para baixar o arquivo em MP3 e depois enviar pelo botão Telegram MP3 do site?");
                             if (abrirConversorMp3) {
-                                window.open("https://www.y2mate.com.cn/pt6", "_blank");
-                                showToast("Link copiado! Cole no conversor, baixe o MP3 e poste pelo Telegram MP3.");
+                                const targetAutoUrl = videoId ? `https://www.y2mate.com.cn/pt/youtube/${videoId}` : `https://www.y2mate.com.cn/pt6`;
+                                window.open(targetAutoUrl, "_blank");
+                                showToast("Abrindo conversor... Se necessário, o link já está copiado!");
                             }
                         } else {
-                            const abrirVideoMp4 = confirm("Este vídeo possui restrição no YouTube.\n\nO link foi copiado! Deseja abrir a página para baixar em vídeo MP4?");
+                            const abrirVideoMp4 = confirm("Este vídeo possui restrição no YouTube.\n\nDeseja abrir a página para baixar em vídeo MP4?");
                             if (abrirVideoMp4) {
-                                const fallbackUrl = `https://pt1.savefrom.net/8bb/#url=${encodeURIComponent(youtubeTargetUrl)}`;
+                                const fallbackUrl = `https://pt1.savefrom.net/8bb/?url=${encodeURIComponent(youtubeTargetUrl)}`;
                                 window.open(fallbackUrl, "_blank");
-                                showToast("Link copiado! Cole no campo de download.");
+                                showToast("Abrindo SaveFrom... Se necessário, o link já está copiado!");
                             }
                         }
                     } else if (errorCode.includes("error.api.link.invalid")) {
