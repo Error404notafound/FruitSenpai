@@ -33200,11 +33200,11 @@ if (btnWatchPrevEpisode) {
                     const errorCode = data.error?.code || data.erro || "";
 
                     if (errorCode.includes("error.api.youtube.login") || errorCode.includes("login")) {
-                        const abrirAlternativa = confirm("Este vídeo possui restrição de idade (+18) do YouTube.\n\nDeseja abrir a página de download direto (MP4/MP3)?");
+                        const abrirAlternativa = confirm("Este anime/vídeo possui restrição de idade (+18) do YouTube.\n\nDeseja abrir a página direta para baixar em MP4 ou MP3?");
                         if (abrirAlternativa) {
                             const ytMatch = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([a-zA-Z0-9_-]{11})/i);
                             const videoId = (ytMatch && ytMatch[1]) ? ytMatch[1] : "";
-                            const fallbackUrl = videoId ? `https://www.y2mate.com/youtube/${videoId}` : `https://www.y2mate.com/search/${encodeURIComponent(cleanUrl)}`;
+                            const fallbackUrl = videoId ? `https://10downloader.com/download?v=https://www.youtube.com/watch?v=${videoId}` : `https://10downloader.com/`;
                             window.open(fallbackUrl, "_blank");
                         }
                     } else if (errorCode.includes("error.api.link.invalid")) {
