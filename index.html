@@ -33117,29 +33117,49 @@ if (btnWatchPrevEpisode) {
             const originalStatusText = isAudioMode ? "Áudio" : "720p";
 
             drawerPlayerSettingsA7.classList.remove("active");
+
+            // 1. Se for arquivo direto (Telegram /stream/, .mp4, .mkv, .mp3, .m4a)
+            const isDirectFileStream = cleanUrl.includes("/stream/") || cleanUrl.includes(".mp4") || cleanUrl.includes(".mp3") || cleanUrl.includes(".m4a") || cleanUrl.includes(".mkv");
+            if (isDirectFileStream) {
+                const downloadAnchor = document.createElement("a");
+                downloadAnchor.href = cleanUrl;
+                downloadAnchor.download = isAudioMode ? "audio.mp3" : "video.mp4";
+                downloadAnchor.target = "_blank";
+                document.body.appendChild(downloadAnchor);
+                downloadAnchor.click();
+                downloadAnchor.remove();
+                showToast("Download direto iniciado!");
+                return;
+            }
+
+            // 2. Se for link do Google Drive (muito comum em animes)
+            const driveMatch = cleanUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || cleanUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (driveMatch && driveMatch[1]) {
+                const driveDownloadUrl = `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`;
+                window.open(driveDownloadUrl, "_blank");
+                showToast("Iniciando download do Google Drive...");
+                return;
+            }
+
+            // 3. Se for link do YouTube (ou compatível com o Cobalt)
+            const isYouTube = cleanUrl.includes("youtube.com") || cleanUrl.includes("youtu.be");
+
+            if (!isYouTube) {
+                // Vídeo de player externo de anime (Anitube, Blogger ou outro host que o Cobalt não suporta)
+                const abrirFonteExterna = confirm("Este episódio está hospedado em um player externo de anime e não no YouTube.\n\nDeseja abrir o link do player original para baixar o arquivo?");
+                if (abrirFonteExterna) {
+                    window.open(cleanUrl, "_blank");
+                }
+                return;
+            }
+
+            // 4. Envio do link do YouTube para o Cobalt
             showToast(isAudioMode ? "Convertendo para MP3..." : "Gerando download do vídeo...");
 
             if (statusLabel) {
                 statusLabel.textContent = "Baixando...";
             }
 
-            // 1. Arquivos diretos do Telegram (/stream/), .mp4 ou .mp3 não precisam de conversão externa
-            const isDirectFileStream = cleanUrl.includes("/stream/") || cleanUrl.endsWith(".mp4") || cleanUrl.endsWith(".mp3") || cleanUrl.endsWith(".m4a");
-            if (isDirectFileStream) {
-                const downloadAnchor = document.createElement("a");
-                downloadAnchor.href = cleanUrl;
-                downloadAnchor.download = isAudioMode ? "musica.mp3" : "video.mp4";
-                downloadAnchor.target = "_blank";
-                document.body.appendChild(downloadAnchor);
-                downloadAnchor.click();
-                downloadAnchor.remove();
-
-                if (statusLabel) statusLabel.textContent = originalStatusText;
-                showToast("Download direto iniciado!");
-                return;
-            }
-
-            // 2. Envio da URL padronizada /watch?v=ID para o Worker e API do Cobalt
             try {
                 const workerDownloadEndpoint = "https://fruitsenpai-bot.error404notafound.workers.dev/download";
                 const response = await fetch(workerDownloadEndpoint, {
@@ -33164,7 +33184,6 @@ if (btnWatchPrevEpisode) {
                     return;
                 }
 
-                // Identifica a URL do arquivo pronta retornada pelo Cobalt
                 const finalDownloadUrl = data.url || data.downloadUrl || data.stream || (data.picker && data.picker[0] ? data.picker[0].url : "");
 
                 if (finalDownloadUrl) {
@@ -33181,12 +33200,17 @@ if (btnWatchPrevEpisode) {
                     const errorCode = data.error?.code || data.erro || "";
 
                     if (errorCode.includes("error.api.youtube.login") || errorCode.includes("login")) {
-                        const abrirAlternativa = confirm("Este anime/vídeo possui restrição de idade (+18) do YouTube e não permite download direto pela API.\n\nDeseja abrir a página de download direto (MP4/MP3)?");
+                        const abrirAlternativa = confirm("Este vídeo possui restrição de idade (+18) do YouTube.\n\nDeseja abrir a página de download direto (MP4/MP3)?");
                         if (abrirAlternativa) {
                             const ytMatch = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([a-zA-Z0-9_-]{11})/i);
                             const videoId = (ytMatch && ytMatch[1]) ? ytMatch[1] : "";
                             const fallbackUrl = videoId ? `https://www.y2mate.com/youtube/${videoId}` : `https://www.y2mate.com/search/${encodeURIComponent(cleanUrl)}`;
                             window.open(fallbackUrl, "_blank");
+                        }
+                    } else if (errorCode.includes("error.api.link.invalid")) {
+                        const abrirFonte = confirm("O link deste vídeo não pertence ao YouTube. Deseja abrir a página original do vídeo para fazer o download?");
+                        if (abrirFonte) {
+                            window.open(cleanUrl, "_blank");
                         }
                     } else {
                         const motivoErro = data.text || data.erro || data.error?.code || data.message || JSON.stringify(data);
