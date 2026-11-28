@@ -33180,10 +33180,13 @@ if (btnWatchPrevEpisode) {
                 } else {
                     const errorCode = data.error?.code || data.erro || "";
 
-                    if (errorCode.includes("error.api.youtube.login")) {
-                        const abrirAlternativa = confirm("Este vídeo possui restrição de idade (+18) ou proteção do YouTube que bloqueia o download direto por servidor.\n\nDeseja tentar baixar por uma ferramenta externa?");
+                    if (errorCode.includes("error.api.youtube.login") || errorCode.includes("login")) {
+                        const abrirAlternativa = confirm("Este anime/vídeo possui restrição de idade (+18) do YouTube e não permite download direto pela API.\n\nDeseja abrir a página de download direto (MP4/MP3)?");
                         if (abrirAlternativa) {
-                            window.open(`https://cobalt.tools/#${encodeURIComponent(cleanUrl)}`, "_blank");
+                            const ytMatch = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([a-zA-Z0-9_-]{11})/i);
+                            const videoId = (ytMatch && ytMatch[1]) ? ytMatch[1] : "";
+                            const fallbackUrl = videoId ? `https://www.y2mate.com/youtube/${videoId}` : `https://www.y2mate.com/search/${encodeURIComponent(cleanUrl)}`;
+                            window.open(fallbackUrl, "_blank");
                         }
                     } else {
                         const motivoErro = data.text || data.erro || data.error?.code || data.message || JSON.stringify(data);
