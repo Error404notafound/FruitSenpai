@@ -33178,9 +33178,19 @@ if (btnWatchPrevEpisode) {
 
                     showToast(isAudioMode ? "Download do MP3 iniciado!" : "Download do vídeo iniciado!");
                 } else {
-                    const motivoErro = data.text || data.erro || data.error?.code || data.message || JSON.stringify(data);
-                    alert("Aviso retornado pelo Cobalt/Render:\n" + motivoErro);
-                    showToast("Não foi possível gerar o download.");
+                    const errorCode = data.error?.code || data.erro || "";
+
+                    if (errorCode.includes("error.api.youtube.login")) {
+                        const abrirAlternativa = confirm("Este vídeo possui restrição de idade (+18) ou proteção do YouTube que bloqueia o download direto por servidor.\n\nDeseja tentar baixar por uma ferramenta externa?");
+                        if (abrirAlternativa) {
+                            window.open(`https://cobalt.tools/#${encodeURIComponent(cleanUrl)}`, "_blank");
+                        }
+                    } else {
+                        const motivoErro = data.text || data.erro || data.error?.code || data.message || JSON.stringify(data);
+                        alert("Aviso no download:\n" + motivoErro);
+                    }
+
+                    showToast("Download não disponível para este vídeo.");
                 }
             } catch (errDownload) {
                 console.error("Erro ao solicitar download:", errDownload);
