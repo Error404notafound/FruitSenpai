@@ -19901,11 +19901,65 @@
         const btnFullPlayerNextTrack = document.getElementById("btnFullPlayerNextTrack");
         const btnFullPlayerSavePlaylist = document.getElementById("btnFullPlayerSavePlaylist");
         const btnFullPlayerShare = document.getElementById("btnFullPlayerShare");
+        const btnFullPlayerDownload = document.getElementById("btnFullPlayerDownload");
         const btnFullPlayerComments = document.getElementById("btnFullPlayerComments");
         const txtFullPlayerCommentsCount = document.getElementById("txtFullPlayerCommentsCount");
         const fullPlayerScrubberFill = document.getElementById("fullPlayerScrubberFill");
         const txtFullPlayerCurrentTime = document.getElementById("txtFullPlayerCurrentTime");
         const txtFullPlayerTotalDuration = document.getElementById("txtFullPlayerTotalDuration");
+
+        // Ouvinte do botão Baixar no player em tela cheia do FruitSenpai Music
+        if (btnFullPlayerDownload) {
+            btnFullPlayerDownload.addEventListener("click", () => {
+                if (!currentPlayingMusicTrack) {
+                    showToast("Nenhuma música tocando no momento.");
+                    return;
+                }
+
+                const songName = currentPlayingMusicTrack.name || "musica";
+                const songUrl = (currentPlayingMusicTrack.videoUrl || "").trim();
+
+                if (!songUrl) {
+                    showToast("Link de áudio indisponível para esta faixa.");
+                    return;
+                }
+
+                // Se o áudio veio do Telegram (/stream/), baixa direto do servidor do Telegram
+                if (songUrl.includes("/stream/")) {
+                    const downloadDirectUrl = songUrl.includes("?") 
+                        ? `${songUrl}&download=1` 
+                        : `${songUrl}?download=1`;
+
+                    const downloadAnchor = document.createElement("a");
+                    downloadAnchor.href = downloadDirectUrl;
+                    downloadAnchor.download = `${songName}.mp3`;
+                    downloadAnchor.target = "_blank";
+                    document.body.appendChild(downloadAnchor);
+                    downloadAnchor.click();
+                    downloadAnchor.remove();
+
+                    showToast(`Baixando "${songName}" direto do Telegram...`);
+                    return;
+                }
+
+                // Se for arquivo direto .mp3 ou .m4a
+                if (songUrl.endsWith(".mp3") || songUrl.endsWith(".m4a") || songUrl.endsWith(".wav")) {
+                    const downloadAnchor = document.createElement("a");
+                    downloadAnchor.href = songUrl;
+                    downloadAnchor.download = `${songName}.mp3`;
+                    downloadAnchor.target = "_blank";
+                    document.body.appendChild(downloadAnchor);
+                    downloadAnchor.click();
+                    downloadAnchor.remove();
+
+                    showToast(`Iniciando download de "${songName}"...`);
+                    return;
+                }
+
+                // Se for link do YouTube, aciona a conversão para MP3
+                processActiveVideoDownload("audio");
+            });
+        }
 
         const btnTabUnderPlayerQueue = document.getElementById("btnTabUnderPlayerQueue");
         const btnTabUnderPlayerRelated = document.getElementById("btnTabUnderPlayerRelated");
