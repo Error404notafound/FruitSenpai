@@ -7719,6 +7719,36 @@
             pointer-events: none;
         }
 
+        /* Container Oficial de Legendas Sincronizadas do YouTube */
+        .watch-subtitles-overlay-container {
+            position: absolute;
+            bottom: 18px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            text-align: center;
+            pointer-events: none;
+            z-index: 22;
+        }
+
+        .watch-subtitle-text-box {
+            display: none;
+            background-color: rgba(8, 8, 8, 0.88);
+            color: #ffffff;
+            font-size: 14.5px;
+            font-weight: 600;
+            line-height: 1.35;
+            padding: 5px 12px;
+            border-radius: 4px;
+            max-width: 92%;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            letter-spacing: 0.2px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+        }
+
         /* Pílula de Recomendação Aleatória no Canto Superior Direito (Seta Vermelha) */
         .watch-top-rec-pill {
             position: absolute;
@@ -11986,6 +12016,11 @@
         <div class="watch-cc-snackbar-bottom" id="snackbarWatchCC">
             Legendas/CC ativadas (Português (gerada automaticamente))
         </div>
+
+        <!-- Container Oficial de Legendas Sincronizadas da IA (Funciona em Iframe e Video) -->
+        <div class="watch-subtitles-overlay-container" id="watchSubtitlesOverlay">
+            <span class="watch-subtitle-text-box" id="txtCurrentSubtitleCue"></span>
+        </div>
     </div>
 
     <!-- Botão Lâmpada para Restaurar do Modo Cinema (Print A8) -->
@@ -12107,6 +12142,38 @@
                 <div class="player-settings-item-left">
                     <svg viewBox="0 0 24 24"><path d="M11 17h2v-6h-2v6zm1-15C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zM11 9h2V7h-2v2z"/></svg>
                     <span>Estatísticas para nerds</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gaveta Oficial de Escolha de Legendas (Acionada pelo menu Legendas) -->
+    <div class="accounts-drawer" id="drawerCaptionsMenu" style="z-index: 10040;">
+        <div class="accounts-sheet" style="padding: 14px 0 24px 0;">
+            <div class="yt-sheet-drag-handle"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:0 16px 12px 16px; border-bottom:1px solid rgba(255,255,255,0.08);">
+                <h3 style="font-size:16px; font-weight:700; color:#ffffff;">Legendas</h3>
+                <button class="yt-icon-btn" id="btnCloseCaptionsMenuDrawer" type="button" aria-label="Fechar">
+                    <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            </div>
+
+            <!-- Opção 1: Desativar Legendas -->
+            <div class="account-item-row" id="optCaptionDisable">
+                <div class="account-item-left">
+                    <svg style="width:20px;height:20px;fill:#aaa;" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                    <span style="font-size:14.5px;">Desativar legendas</span>
+                </div>
+            </div>
+
+            <!-- Opção 2: Português (IA Whisper + Groq) -->
+            <div class="account-item-row" id="optCaptionGenerateAi">
+                <div class="account-item-left">
+                    <svg style="width:20px;height:20px;fill:#7fcfff;" viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
+                    <div>
+                        <div style="font-weight:700; color:#fff; font-size:14.5px;">Português (IA Automática - Groq)</div>
+                        <small style="color:#aaa;">Transcreve com Whisper e traduz mantendo o tempo exato</small>
+                    </div>
                 </div>
             </div>
         </div>
@@ -32981,22 +33048,241 @@ if (btnCloseSuggestedOverlayX) {
     };
 }
 
-// 4. Alternância de Legendas CC (Print A1 e A4)
+// ==========================================================================
+// MOTOR OFICIAL DE LEGENDAS SINCRONIZADAS COM IA (WHISPER + GROQ + WEBVTT)
+// ==========================================================================
+const rowSettingCaptions = document.getElementById("rowSettingCaptions");
+const txtSettingCaptionsLabel = document.getElementById("txtSettingCaptionsLabel");
+const drawerCaptionsMenu = document.getElementById("drawerCaptionsMenu");
+const btnCloseCaptionsMenuDrawer = document.getElementById("btnCloseCaptionsMenuDrawer");
+const optCaptionDisable = document.getElementById("optCaptionDisable");
+const optCaptionGenerateAi = document.getElementById("optCaptionGenerateAi");
+
+const watchSubtitlesOverlay = document.getElementById("watchSubtitlesOverlay");
+const txtCurrentSubtitleCue = document.getElementById("txtCurrentSubtitleCue");
+
+let activeSubtitleCuesList = [];
+let isCaptionsEngineActive = false;
+let subtitleSyncInterval = null;
+let subtitlePlaybackEstimatedTimer = 0;
+let subtitleTimerHeartbeat = null;
+
+// Converte texto no formato hh:mm:ss.mmm para segundos numéricos
+function convertVttTimestampToSeconds(timestampString) {
+    if (!timestampString) return 0;
+    const cleanStr = timestampString.trim().replace(',', '.');
+    const parts = cleanStr.split(':');
+    if (parts.length === 3) {
+        return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+    } else if (parts.length === 2) {
+        return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
+    }
+    return parseFloat(cleanStr) || 0;
+}
+
+// Analisa o arquivo WebVTT e extrai cada frase com o tempo de início e fim
+function parseWebVttCues(vttContent) {
+    const cues = [];
+    if (!vttContent) return cues;
+
+    const lines = vttContent.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    let i = 0;
+
+    while (i < lines.length) {
+        const currentLine = lines[i].trim();
+        const timeMatch = currentLine.match(/((?:\d{2}:)?\d{2}:\d{2}[\.,]\d{3})\s*-->\s*((?:\d{2}:)?\d{2}:\d{2}[\.,]\d{3})/);
+
+        if (timeMatch) {
+            const startTime = convertVttTimestampToSeconds(timeMatch[1]);
+            const endTime = convertVttTimestampToSeconds(timeMatch[2]);
+            let subtitleText = "";
+
+            i++;
+            while (i < lines.length && lines[i].trim() !== "") {
+                subtitleText += (subtitleText ? " " : "") + lines[i].trim();
+                i++;
+            }
+
+            if (subtitleText) {
+                cues.push({ start: startTime, end: endTime, text: subtitleText });
+            }
+        }
+        i++;
+    }
+
+    return cues;
+}
+
+// Loop que atualiza na tela a frase correspondente ao segundo exato do vídeo
+function startSubtitleSyncLoop() {
+    stopSubtitleSyncLoop();
+    isCaptionsEngineActive = true;
+
+    subtitleSyncInterval = setInterval(() => {
+        if (!isCaptionsEngineActive || activeSubtitleCuesList.length === 0) {
+            if (txtCurrentSubtitleCue) txtCurrentSubtitleCue.style.display = "none";
+            return;
+        }
+
+        // Obtém o tempo atual do vídeo nativo ou do cronômetro sincronizado
+        let currentSecond = 0;
+        if (watchNativeVideo && watchNativeVideo.src && !watchNativeVideo.paused) {
+            currentSecond = watchNativeVideo.currentTime;
+        } else if (globalMusicAudioPlayer && globalMusicAudioPlayer.src && !globalMusicAudioPlayer.paused) {
+            currentSecond = globalMusicAudioPlayer.currentTime;
+        } else {
+            currentSecond = subtitlePlaybackEstimatedTimer;
+        }
+
+        // Procura a legenda exata desse milissegundo
+        const matchingCue = activeSubtitleCuesList.find(cue => currentSecond >= cue.start && currentSecond <= cue.end);
+
+        if (matchingCue && txtCurrentSubtitleCue) {
+            txtCurrentSubtitleCue.textContent = matchingCue.text;
+            txtCurrentSubtitleCue.style.display = "inline-block";
+        } else if (txtCurrentSubtitleCue) {
+            txtCurrentSubtitleCue.style.display = "none";
+        }
+    }, 200);
+
+    // Cronômetro de apoio para iframes (como YouTube e Streamtape)
+    if (subtitleTimerHeartbeat) clearInterval(subtitleTimerHeartbeat);
+    subtitleTimerHeartbeat = setInterval(() => {
+        if (isCaptionsEngineActive) {
+            subtitlePlaybackEstimatedTimer += 0.5;
+        }
+    }, 500);
+}
+
+function stopSubtitleSyncLoop() {
+    isCaptionsEngineActive = false;
+    if (subtitleSyncInterval) clearInterval(subtitleSyncInterval);
+    if (subtitleTimerHeartbeat) clearInterval(subtitleTimerHeartbeat);
+    subtitlePlaybackEstimatedTimer = 0;
+    if (txtCurrentSubtitleCue) {
+        txtCurrentSubtitleCue.style.display = "none";
+        txtCurrentSubtitleCue.textContent = "";
+    }
+}
+
+// Abre a gaveta de legendas ao tocar na linha "Legendas" da engrenagem
+if (rowSettingCaptions) {
+    rowSettingCaptions.addEventListener("click", () => {
+        if (drawerPlayerSettingsA7) drawerPlayerSettingsA7.classList.remove("active");
+        drawerCaptionsMenu.classList.add("active");
+    });
+}
+
+if (btnCloseCaptionsMenuDrawer) {
+    btnCloseCaptionsMenuDrawer.addEventListener("click", () => {
+        drawerCaptionsMenu.classList.remove("active");
+    });
+}
+
+// Opção: Desativar Legendas
+if (optCaptionDisable) {
+    optCaptionDisable.addEventListener("click", () => {
+        drawerCaptionsMenu.classList.remove("active");
+        stopSubtitleSyncLoop();
+        activeSubtitleCuesList = [];
+        if (txtSettingCaptionsLabel) txtSettingCaptionsLabel.textContent = "Desativar";
+        if (btnWatchCCToggle) btnWatchCCToggle.classList.remove("active-cc");
+        showToast("Legendas desativadas.");
+    });
+}
+
+// Opção: Gerar ou Carregar Legenda com IA (Whisper + Groq)
+if (optCaptionGenerateAi) {
+    optCaptionGenerateAi.addEventListener("click", async () => {
+        drawerCaptionsMenu.classList.remove("active");
+
+        if (!currentWatchVideoId) {
+            showToast("Nenhum vídeo em reprodução no momento.");
+            return;
+        }
+
+        const currentEp = loadedEpisodesCache.find(item => item.id === currentWatchVideoId);
+        const videoMediaUrl = currentEp ? (currentEp.videoUrl || "") : (watchIframe ? watchIframe.src : "");
+
+        showToast("Buscando legendas para este episódio...");
+
+        // 1. VANTAGEM EXTRA: Verifica se a legenda já existe no cache do Firebase
+        try {
+            const cachedSubtitleSnap = await getDoc(doc(db, "video_subtitles", currentWatchVideoId));
+            if (cachedSubtitleSnap.exists() && cachedSubtitleSnap.data().vtt) {
+                const cachedVtt = cachedSubtitleSnap.data().vtt;
+                activeSubtitleCuesList = parseWebVttCues(cachedVtt);
+                startSubtitleSyncLoop();
+
+                if (txtSettingCaptionsLabel) txtSettingCaptionsLabel.textContent = "Português (IA)";
+                if (btnWatchCCToggle) btnWatchCCToggle.classList.add("active-cc");
+                showToast("Legenda carregada instantaneamente do cache!");
+                return;
+            }
+        } catch (eCache) {}
+
+        // 2. Se não existir no Firebase, envia o áudio para o Worker processar na Groq
+        showToast("Gerando legenda com IA (Whisper + Llama)... aguarde alguns segundos...");
+
+        try {
+            const workerCaptionEndpoint = "https://fruitsenpai-bot.error404notafound.workers.dev/api/legendar";
+            const response = await fetch(workerCaptionEndpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    videoUrl: videoMediaUrl,
+                    audioUrl: videoMediaUrl,
+                    videoId: currentWatchVideoId
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.ok && data.vtt) {
+                // Salva a legenda no Firebase para que os próximos visitantes carreguem na hora
+                try {
+                    await setDoc(doc(db, "video_subtitles", currentWatchVideoId), {
+                        vtt: data.vtt,
+                        language: "pt-BR",
+                        createdAt: serverTimestamp()
+                    }, { merge: true });
+                } catch(eSave) {}
+
+                activeSubtitleCuesList = parseWebVttCues(data.vtt);
+                startSubtitleSyncLoop();
+
+                if (txtSettingCaptionsLabel) txtSettingCaptionsLabel.textContent = "Português (IA)";
+                if (btnWatchCCToggle) btnWatchCCToggle.classList.add("active-cc");
+                showToast("Legenda gerada com sucesso e sincronizada!");
+            } else {
+                showToast(`Falha ao gerar legenda: ${data.erro || "Áudio não reconhecido"}`);
+            }
+        } catch (errAiCap) {
+            console.error("Erro na geração de legenda:", errAiCap);
+            showToast("Falha de conexão com a API de legendas.");
+        }
+    });
+}
+
+// 4. Alternância Direta pelo Botão CC no Topo do Vídeo
 if (btnWatchCCToggle) {
     btnWatchCCToggle.addEventListener("click", (e) => {
         e.stopPropagation();
         showPlayerControls();
 
-        const isCurrentlyActive = btnWatchCCToggle.classList.toggle("active-cc");
-        if (snackbarWatchCC) {
-            snackbarWatchCC.textContent = isCurrentlyActive 
-                ? "Legendas/CC ativadas (Português (gerada automaticamente))" 
-                : "Legendas/CC desativadas";
-            snackbarWatchCC.classList.add("active");
-
-            setTimeout(() => {
-                snackbarWatchCC.classList.remove("active");
-            }, 3000);
+        if (isCaptionsEngineActive) {
+            stopSubtitleSyncLoop();
+            btnWatchCCToggle.classList.remove("active-cc");
+            if (txtSettingCaptionsLabel) txtSettingCaptionsLabel.textContent = "Desativar";
+            if (snackbarWatchCC) {
+                snackbarWatchCC.textContent = "Legendas/CC desativadas";
+                snackbarWatchCC.classList.add("active");
+                setTimeout(() => snackbarWatchCC.classList.remove("active"), 3000);
+            }
+        } else {
+            if (optCaptionGenerateAi) {
+                optCaptionGenerateAi.click();
+            }
         }
     });
 }
