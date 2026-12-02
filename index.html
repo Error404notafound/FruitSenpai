@@ -16177,13 +16177,23 @@
                     <input type="text" id="inputModalSourceHostSearch" class="yt-input" style="border: 1px solid #3ea6ff; border-radius: 10px; height: 46px; background-color: #121212;" placeholder="Buscar o nome da hospedagem">
                     <div id="boxHostSuggestionsDropdown" style="display: none; background-color: #121212; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); max-height: 120px; overflow-y: auto;"></div>
 
+                    <!-- Botão de Upload de Áudio para Legendar via Telegram + IA -->
+                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                        <input type="file" id="fileModalAudioSubtitles" accept="audio/mp3,audio/mpeg,audio/*,.mp3,.m4a,.wav,.ogg" style="display: none;">
+                        <button type="button" class="btn-direct-video-upload" id="btnTriggerModalAudioSubtitles" style="border-color: #7fcfff; color: #7fcfff;">
+                            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                            <span>Enviar Áudio para Legendar com IA (Telegram)</span>
+                        </button>
+                        <div class="upload-direct-status-text" id="statusModalAudioSubtitles"></div>
+                    </div>
+
                     <!-- Botão expansível: criar player/hospedagem -->
                     <div id="btnTriggerCreateHostExpander" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 4px; cursor: pointer; color: #ffffff;">
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <svg style="width: 22px; height: 22px; fill: none; stroke: #ffffff; stroke-width: 2;" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                             <span style="font-size: 14px; font-weight: 500;">criar player/hospedagem</span>
                         </div>
-                        <svg style="width: 22px; height: 22px; fill: #ffffff;" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; fill: #ffffff;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
                     </div>
 
                     <!-- Campos do Print E que expandem -->
@@ -18578,6 +18588,97 @@
         const btnCloseModalSourceLink = document.getElementById("btnCloseModalSourceLink");
         const btnConfirmModalSourceLink = document.getElementById("btnConfirmModalSourceLink");
 
+        const fileModalAudioSubtitles = document.getElementById("fileModalAudioSubtitles");
+        const btnTriggerModalAudioSubtitles = document.getElementById("btnTriggerModalAudioSubtitles");
+        const statusModalAudioSubtitles = document.getElementById("statusModalAudioSubtitles");
+
+        let currentActiveEpisodeGeneratedVtt = "";
+
+        if (btnTriggerModalAudioSubtitles && fileModalAudioSubtitles) {
+            btnTriggerModalAudioSubtitles.addEventListener("click", () => {
+                fileModalAudioSubtitles.click();
+            });
+
+            fileModalAudioSubtitles.addEventListener("change", async (e) => {
+                const audioFile = e.target.files[0];
+                if (!audioFile) return;
+
+                const MAX_AUDIO_LIMIT = 20 * 1024 * 1024; // 20MB
+                if (audioFile.size > MAX_AUDIO_LIMIT) {
+                    statusModalAudioSubtitles.className = "upload-direct-status-text error";
+                    statusModalAudioSubtitles.textContent = "O arquivo passa de 20MB! Escolha um áudio menor.";
+                    showToast("Áudio maior que 20MB!");
+                    return;
+                }
+
+                btnTriggerModalAudioSubtitles.disabled = true;
+                btnTriggerModalAudioSubtitles.style.opacity = "0.6";
+
+                // 1. Envia o áudio para o Telegram
+                statusModalAudioSubtitles.className = "upload-direct-status-text loading";
+                statusModalAudioSubtitles.textContent = "1/2: Enviando áudio para o Telegram...";
+
+                const uploadFormData = new FormData();
+                uploadFormData.append("audio", audioFile, audioFile.name || "audio.mp3");
+
+                try {
+                    const uploadResponse = await fetch("https://fruitsenpai-bot.error404notafound.workers.dev/upload", {
+                        method: "POST",
+                        body: uploadFormData
+                    });
+
+                    const uploadData = await uploadResponse.json();
+
+                    if (!uploadData.ok || !uploadData.url) {
+                        statusModalAudioSubtitles.className = "upload-direct-status-text error";
+                        statusModalAudioSubtitles.textContent = `Falha ao salvar no Telegram: ${uploadData.erro || "Erro desconhecido"}`;
+                        return;
+                    }
+
+                    const telegramAudioUrl = uploadData.url;
+                    inputModalSourceUrl.value = telegramAudioUrl;
+                    inputModalSourceHostSearch.value = "Telegram";
+
+                    // 2. Transcrição com Whisper e Tradução para Português via Groq
+                    statusModalAudioSubtitles.textContent = "2/2: IA (Whisper + Llama) transcrevendo e legendando em português...";
+
+                    const captionResponse = await fetch("https://fruitsenpai-bot.error404notafound.workers.dev/api/legendar", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            audioUrl: telegramAudioUrl,
+                            videoUrl: telegramAudioUrl
+                        })
+                    });
+
+                    const captionData = await captionResponse.json();
+
+                    if (captionData.ok && captionData.vtt) {
+                        currentActiveEpisodeGeneratedVtt = captionData.vtt;
+
+                        if (addedEpisodesList[currentActiveEpisodeIndex]) {
+                            addedEpisodesList[currentActiveEpisodeIndex].subtitleVtt = captionData.vtt;
+                            addedEpisodesList[currentActiveEpisodeIndex].videoUrl = telegramAudioUrl;
+                        }
+
+                        statusModalAudioSubtitles.className = "upload-direct-status-text success";
+                        statusModalAudioSubtitles.textContent = "Legenda em português gerada e vinculada com sucesso!";
+                        showToast("Áudio salvo no Telegram e legenda traduzida gerada!");
+                    } else {
+                        statusModalAudioSubtitles.className = "upload-direct-status-text error";
+                        statusModalAudioSubtitles.textContent = `Áudio salvo no Telegram, mas a IA avisou: ${captionData.erro || "Falha ao gerar legenda"}`;
+                    }
+                } catch (errAudioProcess) {
+                    console.error("Erro no processamento do áudio:", errAudioProcess);
+                    statusModalAudioSubtitles.className = "upload-direct-status-text error";
+                    statusModalAudioSubtitles.textContent = "Falha de conexão com o servidor.";
+                } finally {
+                    btnTriggerModalAudioSubtitles.disabled = false;
+                    btnTriggerModalAudioSubtitles.style.opacity = "1";
+                }
+            });
+        }
+
         // Lista padrão de hospedagens conhecidas com logotipos oficiais
         let knownVideoHostsList = [
             { name: "YouTube", icon: "https://www.youtube.com/s/desktop/f1e73994/img/favicon_144x144.png" },
@@ -19298,24 +19399,7 @@
                         const epDuration = ep.duration || "24:00";
                         const epVideo = (ep.videoUrl && ep.videoUrl.trim()) ? ep.videoUrl.trim() : (i === 0 ? firstEpUrl : "");
 
-                        await addDoc(frutasColecao, {
-                            name: epName,
-                            channel: sName,
-                            author: currentUserEmail,
-                            seriesCover: seriesCoverUrl,
-                            viewsCount: 0,
-                            timeAgo: "agora mesmo",
-                            thumbUrl: epThumb,
-                            videoUrl: epVideo,
-                            duration: epDuration,
-                            season: selectedSeasonNumber || "1",
-                            episodeNum: String(epNum),
-                            resolutionBadge: selectedResolutionBadge || "HD",
-                            ratingBadge: selectedAgeBadge || "14+",
-                            isAdult: isAdult,
-                            contentType: selectedContentType || "episode",
-                            timestamp: serverTimestamp()
-                        });
+                        contentType: selectedContentType || "episode",
                     }
 
                     uploadSeriesName.value = "";
