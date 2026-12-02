@@ -19343,6 +19343,23 @@
                     const heroBannerUrlVal = heroBannerInput ? heroBannerInput.value.trim() : "";
                     const firstEpUrl = firstEpUrlInput ? firstEpUrlInput.value.trim() : "";
 
+                    // CORREÇÃO 3: Define primeiro a lista de episódios a serem salvos
+                    const episodesToSave = (typeof addedEpisodesList !== "undefined" && addedEpisodesList.length > 0)
+                        ? addedEpisodesList
+                        : [{
+                            title: `${sName} - Episódio 1`,
+                            episodeNum: 1,
+                            duration: "24:00",
+                            thumbUrl: uploadVideoThumb.src,
+                            videoUrl: firstEpUrl
+                        }];
+
+                    // Salva o link do episódio que estiver atualmente em edição no campo
+                    const activeUrlField = document.getElementById("uploadFirstEpisodeUrl") || document.getElementById("uploadEpisodeVideoUrl");
+                    if (activeUrlField && addedEpisodesList[currentActiveEpisodeIndex]) {
+                        addedEpisodesList[currentActiveEpisodeIndex].videoUrl = activeUrlField.value.trim();
+                    }
+
                     // Se for do tipo Música, a capa vira a do álbum ou a da última música adicionada
                     let finalSeriesOrAlbumCover = seriesCoverUrl;
                     if (selectedContentType === "Música") {
@@ -19371,23 +19388,7 @@
                         createdAt: serverTimestamp()
                     });
 
-                    // CORREÇÃO 3: Grava TODOS os episódios criados na lista (todos os 12 de uma vez só!)
-                    const episodesToSave = (typeof addedEpisodesList !== "undefined" && addedEpisodesList.length > 0)
-                        ? addedEpisodesList
-                        : [{
-                            title: `${sName} - Episódio 1`,
-                            episodeNum: 1,
-                            duration: "24:00",
-                            thumbUrl: uploadVideoThumb.src,
-                            videoUrl: firstEpUrl
-                        }];
-
-                    // Salva o link do episódio que estiver atualmente em edição no campo
-                    const activeUrlField = document.getElementById("uploadFirstEpisodeUrl") || document.getElementById("uploadEpisodeVideoUrl");
-                    if (activeUrlField && addedEpisodesList[currentActiveEpisodeIndex]) {
-                        addedEpisodesList[currentActiveEpisodeIndex].videoUrl = activeUrlField.value.trim();
-                    }
-
+                    // 2. Grava cada episódio no Firestore com suporte à legenda gerada pela IA
                     for (let i = 0; i < episodesToSave.length; i++) {
                         const ep = episodesToSave[i];
                         const epNum = ep.episodeNum || (i + 1);
@@ -19399,7 +19400,35 @@
                         const epDuration = ep.duration || "24:00";
                         const epVideo = (ep.videoUrl && ep.videoUrl.trim()) ? ep.videoUrl.trim() : (i === 0 ? firstEpUrl : "");
 
-                        contentType: selectedContentType || "episode",
+                        const createdEpDocRef = await addDoc(frutasColecao, {
+                            name: epName,
+                            channel: sName,
+                            author: currentUserEmail,
+                            seriesCover: seriesCoverUrl,
+                            viewsCount: 0,
+                            timeAgo: "agora mesmo",
+                            thumbUrl: epThumb,
+                            videoUrl: epVideo,
+                            duration: epDuration,
+                            season: selectedSeasonNumber || "1",
+                            episodeNum: String(epNum),
+                            resolutionBadge: selectedResolutionBadge || "HD",
+                            ratingBadge: selectedAgeBadge || "14+",
+                            isAdult: isAdult,
+                            contentType: selectedContentType || "episode",
+                            subtitleVtt: ep.subtitleVtt || currentActiveEpisodeGeneratedVtt || "",
+                            timestamp: serverTimestamp()
+                        });
+
+                        if (ep.subtitleVtt || currentActiveEpisodeGeneratedVtt) {
+                            try {
+                                await setDoc(doc(db, "video_subtitles", createdEpDocRef.id), {
+                                    vtt: ep.subtitleVtt || currentActiveEpisodeGeneratedVtt,
+                                    language: "pt-BR",
+                                    createdAt: serverTimestamp()
+                                }, { merge: true });
+                            } catch (errSubSave) {}
+                        }
                     }
 
                     uploadSeriesName.value = "";
